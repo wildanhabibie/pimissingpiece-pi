@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PiMissingPiece — Missing Spare Parts Marketplace on Pi</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    :root {
+      --bg: #0f0a1a;
+      --surface: #1a122b;
+      --surface-2: #24193a;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f7f4ff;
+      --muted: #a99ec2;
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.18);
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --cyan: #38bdf8;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #261547 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 92px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { max-width: 520px; margin: 0 auto; padding: 16px 14px 24px; }
+
+    /* Header */
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand img {
+      width: 44px; height: 44px; border-radius: 12px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35);
+    }
+    .brand h1 { font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+    .brand h1 span { color: var(--gold); }
+    .brand p { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .pi-btn {
+      background: linear-gradient(135deg, #7c3aed, #5b21b6);
+      color: #fff; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px; padding: 8px 13px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: transform .15s, opacity .15s;
+    }
+    .pi-btn:active { transform: scale(0.96); }
+    .pi-btn.connected { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16,185,129,0.4); }
+
+    /* Impact Strip */
+    .impact-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      border: 1px solid var(--border); border-radius: 14px; padding: 10px 8px; text-align: center;
+    }
+    .stat-val { font-size: 1.15rem; font-weight: 800; color: var(--gold); }
+    .stat-val.green { color: #34d399; }
+    .stat-val.cyan { color: var(--cyan); }
+    .stat-lbl { font-size: 0.67rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* Tabs */
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 5px; border-radius: 14px; margin-bottom: 12px;
+    }
+    .tab {
+      background: transparent; color: var(--muted); border: none; border-radius: 10px;
+      padding: 9px 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all .15s;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, var(--purple), #6d28d9);
+      color: #fff; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
+    }
+    .badge-count {
+      background: rgba(255,255,255,0.16); color: #fff; font-size: 0.68rem;
+      padding: 1px 6px; border-radius: 999px;
+    }
+    .badge-gold { background: var(--gold); color: #1b102c; }
+
+    /* Search + Categories */
+    .search-wrap { position: relative; margin-bottom: 10px; }
+    .search-input {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); border-radius: 12px; padding: 10px 14px 10px 36px;
+      font-size: 0.86rem; outline: none;
+    }
+    .search-input:focus { border-color: var(--purple); }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.6; font-size: 0.9rem; }
+
+    .cats {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .cats::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.74rem; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
+    }
+    .cat-pill.active { background: var(--gold-soft); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+
+    /* Cards */
+    .list { display: flex; flex-direction: column; gap: 11px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .type-pill {
+      font-size: 0.67rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 3px 8px; border-radius: 999px;
+    }
+    .type-wanted { background: var(--gold-soft); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+    .type-spare { background: var(--green-soft); color: #34d399; border: 1px solid rgba(16,185,129,0.35); }
+    .type-matched { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+    .cat-tag { font-size: 0.68rem; color: var(--muted); background: rgba(255,255,255,0.05); padding: 3px 8px; border-radius: 999px; }
+    .price-tag {
+      font-size: 1rem; font-weight: 800; color: #fcd34d; white-space: nowrap;
+      background: rgba(245,158,11,0.12); padding: 4px 10px; border-radius: 10px;
+      border: 1px solid rgba(245,158,11,0.28);
+    }
+    .card-title { font-size: 0.98rem; font-weight: 700; line-height: 1.3; margin-bottom: 5px; }
+    .part-code {
+      display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem; color: #c4b5fd; background: var(--purple-soft);
+      border: 1px solid rgba(124, 58, 237, 0.35); border-radius: 6px;
+      padding: 2px 7px; margin-bottom: 7px;
+    }
+    .card-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.45; margin-bottom: 10px; }
+    .card-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.74rem; color: var(--muted); margin-bottom: 11px;
+    }
+    .card-actions { display: flex; gap: 8px; }
+    .btn-primary {
+      flex: 1; background: linear-gradient(135deg, #f59e0b, #d97706); color: #190e2b;
+      border: none; border-radius: 11px; padding: 10px 12px; font-size: 0.82rem; font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+
+    /* Smart Match Card */
+    .match-card {
+      background: linear-gradient(145deg, #21153b, #171026);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius); padding: 14px;
+    }
+    .match-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .match-score {
+      background: var(--green-soft); color: #34d399; border: 1px solid rgba(16,185,129,0.4);
+      font-size: 0.74rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    }
+    .match-pair { display: grid; gap: 8px; margin-bottom: 12px; }
+    .match-box {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px 11px;
+    }
+    .match-box small { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 800; }
+    .match-box.w small { color: #fbbf24; }
+    .match-box.s small { color: #34d399; }
+    .match-box div { font-size: 0.86rem; font-weight: 700; margin-top: 2px; }
+    .match-box p { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    /* Floating Action Button */
+    .fab {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 28px); max-width: 492px;
+      background: linear-gradient(135deg, #7c3aed, #f59e0b);
+      color: #fff; border: none; border-radius: 16px; padding: 14px 18px;
+      font-size: 0.94rem; font-weight: 800; cursor: pointer;
+      box-shadow: 0 10px 28px rgba(124, 58, 237, 0.45);
+      z-index: 40;
+    }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(6, 4, 14, 0.78); backdrop-filter: blur(6px);
+      display: none; align-items: flex-end; justify-content: center; z-index: 60; padding: 12px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 500px; background: #1a122b; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 22px; padding: 18px; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-head h2 { font-size: 1.05rem; font-weight: 800; }
+    .close-btn {
+      background: rgba(255,255,255,0.08); color: var(--text); border: none;
+      width: 32px; height: 32px; border-radius: 999px; font-size: 1.1rem; cursor: pointer;
+    }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 700; margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 12px; font-size: 0.88rem; outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--gold); }
+    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .toggle-opt {
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .toggle-opt.active { background: var(--purple-soft); color: #fff; border-color: var(--purple); }
+
+    /* QR Box */
+    .qr-box {
+      background: #fff; border-radius: 16px; padding: 14px; width: 220px; height: 220px;
+      margin: 10px auto 12px; display: flex; align-items: center; justify-content: center;
+    }
+    .qr-box img { width: 100%; height: 100%; display: block; }
+    .qr-caption { text-align: center; font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #052e16; font-weight: 800; font-size: 0.82rem;
+      padding: 10px 16px; border-radius: 999px; display: none; z-index: 80;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35); max-width: 92vw; text-align: center;
+    }
+    .toast.show { display: block; }
+
+    .footer {
+      text-align: center; margin-top: 22px; font-size: 0.74rem; color: var(--muted);
+      display: flex; justify-content: center; gap: 14px;
+    }
+    .footer a { color: #c4b5fd; text-decoration: none; }
+    .empty { text-align: center; padding: 32px 16px; color: var(--muted); font-size: 0.86rem; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="/logo.png" alt="PiMissingPiece logo" />
+        <div>
+          <h1>Pi<span>MissingPiece</span></h1>
+          <p>Missing Spare Parts Marketplace</p>
+        </div>
+      </div>
+      <button id="piConnectBtn" class="pi-btn" onclick="connectPi()">Connect Pi</button>
+    </header>
+
+    <section class="impact-strip" aria-label="Circular Economy Impact">
+      <div class="stat-card">
+        <div id="statSaved" class="stat-val green">15</div>
+        <div class="stat-lbl">Devices Saved</div>
+      </div>
+      <div class="stat-card">
+        <div id="statWanted" class="stat-val">4</div>
+        <div class="stat-lbl">Wanted Parts</div>
+      </div>
+      <div class="stat-card">
+        <div id="statSpares" class="stat-val cyan">3</div>
+        <div class="stat-lbl">Spares Ready</div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button id="tab-wanted" class="tab active" onclick="setTab('wanted')">
+        Wanted <span id="cnt-wanted" class="badge-count">0</span>
+      </button>
+      <button id="tab-spare" class="tab" onclick="setTab('spare')">
+        Have Spare <span id="cnt-spare" class="badge-count">0</span>
+      </button>
+      <button id="tab-matches" class="tab" onclick="setTab('matches')">
+        Matches <span id="cnt-matches" class="badge-count badge-gold">0</span>
+      </button>
+    </nav>
+
+    <div id="filterArea">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" class="search-input" type="search" placeholder="Search remote cover, LEGO 6289812, screw..." oninput="render()" />
+      </div>
+      <div id="catRow" class="cats"></div>
+    </div>
+
+    <main id="feed" class="list"></main>
+
+    <footer class="footer">
+      <a href="/privacy">Privacy Policy</a>
+      <span>•</span>
+      <a href="/terms">Terms of Service</a>
+      <span>•</span>
+      <span>Built for Pi Network</span>
+    </footer>
+  </div>
+
+  <button class="fab" onclick="openPostModal()">+ Post Missing Part or Spare</button>
+
+  <!-- Post Modal -->
+  <div id="postModal" class="modal-bg" onclick="if(event.target===this)closeModal('postModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Post a Missing Part or Spare</h2>
+        <button class="close-btn" onclick="closeModal('postModal')">&times;</button>
+      </div>
+      <div class="type-toggle">
+        <button id="typeWantedBtn" class="toggle-opt active" onclick="setPostType('wanted')">🔍 I Need a Part</button>
+        <button id="typeSpareBtn" class="toggle-opt" onclick="setPostType('spare')">🧩 I Have a Spare</button>
+      </div>
+      <form id="postForm" onsubmit="submitListing(event)">
+        <div class="field">
+          <label>Part Name *</label>
+          <input id="fTitle" required placeholder="e.g. Samsung TV Remote Battery Cover BN59" />
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select id="fCategory">
+            <option>Remote & TV</option>
+            <option>LEGO & Toys</option>
+            <option>Chess & Games</option>
+            <option>Earbuds & Tech</option>
+            <option>Hardware & Parts</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Part / Model Code (for Instant Auto-Match)</label>
+          <input id="fCode" placeholder="e.g. LG-MR21GA-BACK or LEGO-6289812" />
+        </div>
+        <div class="field">
+          <label>Price / Bounty in Pi (π) *</label>
+          <input id="fPrice" type="number" step="0.1" min="0.1" required value="1.5" />
+        </div>
+        <div class="field">
+          <label>City / Region</label>
+          <input id="fLocation" placeholder="e.g. Jakarta, Indonesia" value="Jakarta, Indonesia" />
+        </div>
+        <div class="field">
+          <label>Condition / Details</label>
+          <textarea id="fDesc" rows="2" placeholder="Color, size, clip condition, or set number..."></textarea>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; padding:13px;">Publish to PiMissingPiece</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- QR Share & Pay Modal -->
+  <div id="qrModal" class="modal-bg" onclick="if(event.target===this)closeModal('qrModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Share Part & Pi QR</h2>
+        <button class="close-btn" onclick="closeModal('qrModal')">&times;</button>
+      </div>
+      <div id="qrTitle" style="font-weight:800; font-size:0.95rem; text-align:center; margin-bottom:4px;"></div>
+      <div id="qrSub" style="font-size:0.78rem; color:#fcd34d; text-align:center;"></div>
+      <div class="qr-box">
+        <img id="qrImg" alt="Scannable PiMissingPiece QR Code" />
+      </div>
+      <p class="qr-caption">Scan inside Pi Browser to open this listing & settle in Pi.</p>
+      <div class="card-actions">
+        <button class="btn-primary" onclick="copyShareUrl()">Copy Share Link</button>
+        <button class="btn-secondary" onclick="closeModal('qrModal')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = ["All", "Remote & TV", "LEGO & Toys", "Chess & Games", "Earbuds & Tech", "Hardware & Parts"];
+    let state = { items: [], matches: [], orders: [], stats: {} };
+    let currentTab = "wanted";
+    let currentCategory = "All";
+    let postType = "wanted";
+    let piUser = null;
+    let piSdkReady = false;
+    let activeShareUrl = "";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    async function initPiSdk() {
+      try {
+        if (window.Pi && typeof window.Pi.init === "function") {
+          await window.Pi.init({ version: "2.0", sandbox: false });
+          piSdkReady = true;
+        }
+      } catch {
+        piSdkReady = false;
+      }
+    }
+
+    async function connectPi() {
+      const btn = document.getElementById("piConnectBtn");
+      if (piSdkReady && window.Pi) {
+        try {
+          const auth = await window.Pi.authenticate(["username", "payments"], onIncompletePaymentFound);
+          piUser = auth.user;
+          await fetch("/api/pi/me", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: auth.accessToken }),
+          }).catch(() => {});
+          btn.textContent = "@" + piUser.username;
+          btn.classList.add("connected");
+          showToast("Connected as @" + piUser.username);
+          return;
+        } catch (err) {
+          // Fallback to preview mode outside Pi Browser
+        }
+      }
+      piUser = { username: "wildan_pi", preview: true };
+      btn.textContent = "@wildan_pi (Preview)";
+      btn.classList.add("connected");
+      showToast("Preview Mode active (Open in Pi Browser for live wallet)");
+    }
+
+    function onIncompletePaymentFound(payment) {
+      if (!payment || !payment.identifier) return;
+      fetch("/api/pi/payments/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentId: payment.identifier, txid: payment.transaction?.txid || "" }),
+      }).catch(() => {});
+    }
+
+    async function loadData() {
+      const res = await fetch("/api/listings");
+      state = await res.json();
+      updateStats();
+      renderCategories();
+      render();
+    }
+
+    function updateStats() {
+      document.getElementById("statSaved").textContent = state.stats?.devicesSaved ?? 15;
+      document.getElementById("statWanted").textContent = state.stats?.openWanted ?? 0;
+      document.getElementById("statSpares").textContent = state.stats?.openSpares ?? 0;
+      document.getElementById("cnt-wanted").textContent = state.items.filter((i) => i.type === "wanted" && i.status === "open").length;
+      document.getElementById("cnt-spare").textContent = state.items.filter((i) => i.type === "spare" && i.status === "open").length;
+      document.getElementById("cnt-matches").textContent = state.matches.length;
+    }
+
+    function renderCategories() {
+      const row = document.getElementById("catRow");
+      row.innerHTML = CATEGORIES.map((c) => `
+        <button class="cat-pill ${c === currentCategory ? "active" : ""}" onclick="setCategory('${esc(c)}')">${esc(c)}</button>
+      `).join("");
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      ["wanted", "spare", "matches"].forEach((t) => {
+        document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+      });
+      document.getElementById("filterArea").style.display = tab === "matches" ? "none" : "block";
+      render();
+    }
+
+    function setCategory(cat) {
+      currentCategory = cat;
+      renderCategories();
+      render();
+    }
+
+    function render() {
+      const feed = document.getElementById("feed");
+      if (currentTab === "matches") {
+        if (!state.matches.length) {
+          feed.innerHTML = `<div class="empty">No active auto-matches yet. Post a Wanted or Spare part with a Part Code to trigger instant matching!</div>`;
+          return;
+        }
+        feed.innerHTML = state.matches.map((m) => {
+          const exact = m.wanted.partCode && m.spare.partCode && m.wanted.partCode.toLowerCase() === m.spare.partCode.toLowerCase();
+          const reason = exact ? "Exact Part Code" : "Smart Match";
+          return `
+          <article class="match-card">
+            <div class="match-header">
+              <span class="match-score">⚡ ${m.confidence}% ${reason}</span>
+              <span class="price-tag">π ${Number(m.spare.pricePi).toFixed(2)}</span>
+            </div>
+            <div class="match-pair">
+              <div class="match-box w">
+                <small>Wanted Bounty • ${esc(m.wanted.postedBy)}</small>
+                <div>${esc(m.wanted.title)}</div>
+                <p>${esc(m.wanted.location)} • Offers π ${Number(m.wanted.pricePi).toFixed(2)}</p>
+              </div>
+              <div class="match-box s">
+                <small>Spare Available • ${esc(m.spare.postedBy)}</small>
+                <div>${esc(m.spare.title)}</div>
+                <p>${esc(m.spare.location)} • Code: ${esc(m.spare.partCode || "N/A")}</p>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button class="btn-primary" onclick="payOrClaim('${esc(m.spare.id)}')">Settle Match (π ${Number(m.spare.pricePi).toFixed(2)})</button>
+              <button class="btn-secondary" onclick="openQr('${esc(m.spare.id)}')">QR</button>
+            </div>
+          </article>
+        `;
+        }).join("");
+        return;
+      }
+
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const filtered = state.items.filter((i) => {
+        if (i.type !== currentTab) return false;
+        if (currentCategory !== "All" && i.category !== currentCategory) return false;
+        if (q) {
+          const hay = `${i.title} ${i.partCode} ${i.description} ${i.location} ${i.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        feed.innerHTML = `<div class="empty">No parts match your filter. Tap "+ Post Missing Part or Spare" below!</div>`;
+        return;
+      }
+
+      feed.innerHTML = filtered.map((item) => {
+        const isClosed = item.status !== "open";
+        const cta = isClosed
+          ? "✓ Matched & Saved"
+          : item.type === "wanted"
+            ? `I Have This Part (Earn π ${Number(item.pricePi).toFixed(2)})`
+            : `Buy Spare with Pi (π ${Number(item.pricePi).toFixed(2)})`;
+        return `
+          <article class="card">
+            <div class="card-top">
+              <div class="pills">
+                <span class="type-pill ${isClosed ? "type-matched" : item.type === "wanted" ? "type-wanted" : "type-spare"}">
+                  ${isClosed ? "Matched" : item.type === "wanted" ? "Wanted" : "Spare"}
+                </span>
+                <span class="cat-tag">${esc(item.category)}</span>
+              </div>
+              <span class="price-tag">π ${Number(item.pricePi).toFixed(2)}</span>
+            </div>
+            <h3 class="card-title">${esc(item.title)}</h3>
+            ${item.partCode ? `<span class="part-code"># ${esc(item.partCode)}</span>` : ""}
+            <p class="card-desc">${esc(item.description || "Verified circular-economy spare part listing.")}</p>
+            <div class="card-meta">
+              <span>📍 ${esc(item.location)}</span>
+              <span>by <strong>${esc(item.postedBy)}</strong></span>
+            </div>
+            <div class="card-actions">
+              <button class="btn-primary" ${isClosed ? "disabled" : ""} onclick="payOrClaim('${esc(item.id)}')">${cta}</button>
+              <button class="btn-secondary" onclick="openQr('${esc(item.id)}')">QR</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function payOrClaim(itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item || item.status !== "open") return;
+      const actor = piUser ? "@" + piUser.username : "@pioneer";
+
+      // Live Pi SDK payment when inside Pi Browser and authenticated
+      if (piSdkReady && window.Pi && piUser && !piUser.preview && item.type === "spare") {
+        try {
+          window.Pi.createPayment(
+            {
+              amount: Number(item.pricePi),
+              memo: `PiMissingPiece: ${item.title.slice(0, 48)}`,
+              metadata: { itemId: item.id, partCode: item.partCode },
+            },
+            {
+              onReadyForServerApproval: async (paymentId) => {
+                await fetch("/api/pi/payments/approve", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ paymentId, itemId: item.id, actor }),
+                });
+              },
+              onReadyForServerCompletion: async (paymentId, txid) => {
+                await fetch("/api/pi/payments/complete", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ paymentId, txid, itemId: item.id, actor }),
+                });
+                showToast("Pi Payment Completed! Device saved.");
+                loadData();
+              },
+              onCancel: () => showToast("Pi Payment cancelled"),
+              onError: (err) => showToast("Pi Payment error: " + (err?.message || "retry")),
+            }
+          );
+          return;
+        } catch {
+          // fallback to preview claim below
+        }
+      }
+
+      const res = await fetch(`/api/listings/${encodeURIComponent(itemId)}/claim`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor }),
+      });
+      if (res.ok) {
+        showToast(item.type === "wanted" ? "Bounty claimed! Buyer notified." : "Order confirmed! Device saved from waste.");
+        await loadData();
+      } else {
+        showToast("Could not claim listing.");
+      }
+    }
+
+    function openPostModal() {
+      document.getElementById("postModal").classList.add("open");
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+    function setPostType(type) {
+      postType = type;
+      document.getElementById("typeWantedBtn").classList.toggle("active", type === "wanted");
+      document.getElementById("typeSpareBtn").classList.toggle("active", type === "spare");
+    }
+
+    async function submitListing(e) {
+      e.preventDefault();
+      const payload = {
+        type: postType,
+        title: document.getElementById("fTitle").value.trim(),
+        category: document.getElementById("fCategory").value,
+        partCode: document.getElementById("fCode").value.trim(),
+        pricePi: Number(document.getElementById("fPrice").value),
+        location: document.getElementById("fLocation").value.trim() || "Global",
+        description: document.getElementById("fDesc").value.trim(),
+        postedBy: piUser ? "@" + piUser.username : "@wildan",
+      };
+      const res = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        document.getElementById("postForm").reset();
+        closeModal("postModal");
+        setTab(postType);
+        await loadData();
+        showToast("Listing published! Smart Matcher updated.");
+      } else {
+        showToast("Please fill in Part Name and Pi price.");
+      }
+    }
+
+    function openQr(itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      activeShareUrl = `${window.location.origin}/?part=${encodeURIComponent(item.id)}`;
+      document.getElementById("qrTitle").textContent = item.title;
+      document.getElementById("qrSub").textContent = `${item.type.toUpperCase()} • π ${Number(item.pricePi).toFixed(2)} ${item.partCode ? "• #" + item.partCode : ""}`;
+      document.getElementById("qrImg").src = `/api/qr.svg?text=${encodeURIComponent(activeShareUrl)}`;
+      document.getElementById("qrModal").classList.add("open");
+    }
+
+    async function copyShareUrl() {
+      try {
+        await navigator.clipboard.writeText(activeShareUrl);
+        showToast("Share link copied!");
+      } catch {
+        showToast(activeShareUrl);
+      }
+    }
+
+    initPiSdk();
+    loadData();
+  </script>
+</body>
+</html>
